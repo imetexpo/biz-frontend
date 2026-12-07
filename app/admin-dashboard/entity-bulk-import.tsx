@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
+import { downloadAdminLocationXlsxTemplate } from "@/lib/admin-location-xlsx-template";
 
 type ImportResponse = {
   success?: boolean;
@@ -32,6 +33,7 @@ export default function EntityBulkImport({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ImportResponse | null>(null);
   const [message, setMessage] = useState("");
+  const [downloadingTemplate, setDownloadingTemplate] = useState(false);
 
   const templateTsv = useMemo(() => [templateHeaders.join("\t"), sampleRow.join("\t")].join("\n"), [templateHeaders, sampleRow]);
   const templateCsv = useMemo(() => {
@@ -52,6 +54,24 @@ export default function EntityBulkImport({
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadExcelTemplate = async () => {
+    setDownloadingTemplate(true);
+    setMessage("Loading active countries, states, and cities...");
+    try {
+      const fileName = title.toLowerCase().replace(/\s+/g, "-") + "-template.xlsx";
+      await downloadAdminLocationXlsxTemplate({
+        headers: templateHeaders,
+        sampleRow,
+        fileName,
+      });
+      setMessage("Excel template downloaded with country, state, and city dropdowns.");
+    } catch (e: any) {
+      setMessage(e?.message || "Could not create the Excel template.");
+    } finally {
+      setDownloadingTemplate(false);
+    }
   };
 
   const handleUpload = async () => {
@@ -101,7 +121,18 @@ export default function EntityBulkImport({
         >
           Download CSV Template
         </button>
+        <button
+          type="button"
+          disabled={downloadingTemplate}
+          className="rounded-sm bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={handleDownloadExcelTemplate}
+        >
+          {downloadingTemplate ? "Preparing Excel Template..." : "Download Excel Template"}
+        </button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        Excel template location dropdowns use active countries, states, and cities. Choose a country first, then its state and city.
+      </p>
 
       <div className="rounded-sm border border-dashed border-border p-4">
         <input

@@ -67,6 +67,7 @@
     "country-state-city": "^3.2.1",
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.0",
+    "exceljs": "^4.4.0",
     "firebase": "^12.0.0",
     "framer-motion": "^12.23.18",
     "html2canvas": "^1.4.1",
