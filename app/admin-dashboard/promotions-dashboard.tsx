@@ -15,6 +15,7 @@ import {
   CheckCircle,
   TrendingUp,
   XCircle,
+  ArrowLeft,
   ArrowRight,
   Building2,
   Store,
@@ -38,6 +39,17 @@ interface OrganizerPromotion {
   status: PromotionStatus
   amount: number
   createdAt: string
+  duration?: number
+  startDate?: string
+  endDate?: string
+  targetCategories?: string[]
+  impressions?: number
+  clicks?: number
+  conversions?: number
+  conversionVisitors?: number
+  conversionExhibitors?: number
+  conversionSpeakers?: number
+  updatedAt?: string
 }
 
 interface ExhibitorPromotion {
@@ -53,10 +65,27 @@ interface ExhibitorPromotion {
   status: PromotionStatus
   amount: number
   createdAt: string
+  duration?: number
+  startDate?: string
+  endDate?: string
+  targetCategories?: string[]
+  impressions?: number
+  clicks?: number
+  conversions?: number
+  conversionVisitors?: number
+  conversionExhibitors?: number
+  conversionSpeakers?: number
+  updatedAt?: string
 }
 
 interface PromotionsDashboardProps {
   onNavigate?: (subId: string) => void
+}
+
+function formatPromotionDate(value?: string) {
+  if (!value) return "-"
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? "-" : format(date, "MMM dd, yyyy")
 }
 
 function countByStatus(items: { status: PromotionStatus }[], status: string) {
@@ -73,6 +102,7 @@ export default function PromotionsDashboard({ onNavigate }: PromotionsDashboardP
     eventTitle?: string
     accountName?: string
   } | null>(null)
+  const [detailSelection, setDetailSelection] = useState<{ id: string; source: "Organizer" | "Exhibitor" } | null>(null)
 
   useEffect(() => {
     const load = async () => {
@@ -91,6 +121,20 @@ export default function PromotionsDashboard({ onNavigate }: PromotionsDashboardP
       }
     }
     load()
+  }, [])
+
+  useEffect(() => {
+    const syncDetailSelection = () => {
+      const params = new URLSearchParams(window.location.search)
+      const id = params.get("promotionId")
+      const source = params.get("promotionSource")
+      setDetailSelection(
+        id && (source === "Organizer" || source === "Exhibitor") ? { id, source } : null,
+      )
+    }
+    syncDetailSelection()
+    window.addEventListener("popstate", syncDetailSelection)
+    return () => window.removeEventListener("popstate", syncDetailSelection)
   }, [])
 
   const allPromotions = useMemo(() => {
@@ -131,6 +175,132 @@ export default function PromotionsDashboard({ onNavigate }: PromotionsDashboardP
   )
 
   const recentPromotions = allPromotions.slice(0, 10)
+
+  const openPromotionDetails = (promotion: { id: string; source: "Organizer" | "Exhibitor" }) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set("promotionId", promotion.id)
+    url.searchParams.set("promotionSource", promotion.source)
+    window.history.pushState(window.history.state, "", url)
+    setDetailSelection({ id: promotion.id, source: promotion.source })
+  }
+
+  const backToPromotions = () => {
+    const url = new URL(window.location.href)
+    url.searchParams.delete("promotionId")
+    url.searchParams.delete("promotionSource")
+    window.history.replaceState(window.history.state, "", url)
+    setDetailSelection(null)
+  }
+
+  const selectedPromotion = detailSelection
+    ? allPromotions.find((promotion) => promotion.id === detailSelection.id && promotion.source === detailSelection.source)
+    : null
+
+  if (detailSelection) {
+    if (loading) {
+      return (
+        <div className="space-y-4">
+          <Button type="button" variant="ghost" onClick={backToPromotions}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to promotions
+          </Button>
+          <Card className={adminCardShell}><CardContent className="py-12 text-center text-muted-foreground">Loading promotion details...</CardContent></Card>
+        </div>
+      )
+    }
+
+    if (!selectedPromotion) {
+      return (
+        <div className="space-y-4">
+          <Button type="button" variant="ghost" onClick={backToPromotions}>
+            <ArrowLeft className="mr-2 h-4 w-4" /> Back to promotions
+          </Button>
+          <Card className={adminCardShell}><CardContent className="py-12 text-center text-muted-foreground">Promotion not found.</CardContent></Card>
+        </div>
+      )
+    }
+
+    return (
+      <div className="space-y-6">
+        <Button type="button" variant="ghost" onClick={backToPromotions} className="-ml-3">
+          <ArrowLeft className="mr-2 h-4 w-4" /> Back to promotions
+        </Button>
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900">Promotion Details</h1>
+            <p className="mt-2 text-slate-600">{selectedPromotion.event?.title || "No event linked"}</p>
+          </div>
+          <div className="flex gap-2">
+            <Badge variant="outline">{selectedPromotion.source}</Badge>
+            <Badge>{selectedPromotion.status}</Badge>
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card className={adminCardShell}>
+            <CardHeader><CardTitle>Promotion</CardTitle><CardDescription>Package, payment, and request status</CardDescription></CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div><p className="text-sm text-muted-foreground">Package</p><p className="font-medium">{resolvePromotionPackageLabel(selectedPromotion.packageType)}</p></div>
+              <div><p className="text-sm text-muted-foreground">Amount</p><p className="font-medium">${selectedPromotion.amount.toLocaleString()}</p></div>
+              <div><p className="text-sm text-muted-foreground">Status</p><p className="font-medium">{selectedPromotion.status}</p></div>
+              <div><p className="text-sm text-muted-foreground">Promotion ID</p><p className="break-all font-mono text-xs">{selectedPromotion.id}</p></div>
+            </CardContent>
+          </Card>
+
+          <Card className={adminCardShell}>
+            <CardHeader><CardTitle>Account and event</CardTitle><CardDescription>Who submitted this promotion and what it promotes</CardDescription></CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <div><p className="text-sm text-muted-foreground">Account</p><p className="font-medium">{selectedPromotion.name}</p></div>
+              <div><p className="text-sm text-muted-foreground">Email</p><p className="break-all font-medium">{selectedPromotion.email || "-"}</p></div>
+              <div><p className="text-sm text-muted-foreground">Source</p><p className="font-medium">{selectedPromotion.source}</p></div>
+              <div><p className="text-sm text-muted-foreground">Event</p><p className="font-medium">{selectedPromotion.event?.title || "No event linked"}</p></div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className={adminCardShell}>
+          <CardHeader><CardTitle>Promotion schedule and audience</CardTitle><CardDescription>Dates, duration, and targeting</CardDescription></CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div><p className="text-sm text-muted-foreground">Submitted</p><p className="font-medium">{formatPromotionDate(selectedPromotion.createdAt)}</p></div>
+            <div><p className="text-sm text-muted-foreground">Starts</p><p className="font-medium">{formatPromotionDate(selectedPromotion.startDate)}</p></div>
+            <div><p className="text-sm text-muted-foreground">Ends</p><p className="font-medium">{formatPromotionDate(selectedPromotion.endDate)}</p></div>
+            <div><p className="text-sm text-muted-foreground">Duration</p><p className="font-medium">{selectedPromotion.duration ? `${selectedPromotion.duration} days` : "-"}</p></div>
+            <div className="sm:col-span-2 lg:col-span-4">
+              <p className="mb-2 text-sm text-muted-foreground">Target categories</p>
+              {selectedPromotion.targetCategories?.length ? (
+                <div className="flex flex-wrap gap-2">{selectedPromotion.targetCategories.map((category) => <Badge key={category} variant="secondary">{category}</Badge>)}</div>
+              ) : <p className="text-sm">No category targeting set</p>}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className={adminCardShell}>
+          <CardHeader><CardTitle>Performance</CardTitle><CardDescription>Promotion activity to date</CardDescription></CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-muted-foreground">Impressions</p><p className="mt-1 text-2xl font-bold">{(selectedPromotion.impressions ?? 0).toLocaleString()}</p></div>
+            <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-muted-foreground">Clicks</p><p className="mt-1 text-2xl font-bold">{(selectedPromotion.clicks ?? 0).toLocaleString()}</p></div>
+            <div className="rounded-lg bg-slate-50 p-4"><p className="text-sm text-muted-foreground">Conversions</p><p className="mt-1 text-2xl font-bold">{(selectedPromotion.conversions ?? 0).toLocaleString()}</p></div>
+          </CardContent>
+        </Card>
+
+        {(selectedPromotion.status === "ACTIVE" || selectedPromotion.status === "APPROVED") && (
+          <Button
+            type="button"
+            variant="outline"
+            className="border-[#004A96]/30 text-[#004A96] hover:bg-[#004A96]/5"
+            onClick={() => setReportsPromotion({
+              id: selectedPromotion.id,
+              packageType: selectedPromotion.packageType,
+              eventTitle: selectedPromotion.event?.title,
+              accountName: selectedPromotion.name,
+            })}
+          >
+            <FileUp className="mr-2 h-4 w-4" /> View marketing reports
+          </Button>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -273,7 +443,23 @@ export default function PromotionsDashboard({ onNavigate }: PromotionsDashboardP
                   </TableRow>
                 ) : (
                   recentPromotions.map((promotion) => (
-                    <TableRow key={`${promotion.source}-${promotion.id}`}>
+                    <TableRow
+                      key={`${promotion.source}-${promotion.id}`}
+                      tabIndex={0}
+                      aria-label={`View ${promotion.name} promotion details`}
+                      className="cursor-pointer"
+                      onClick={(event) => {
+                        if (event.target instanceof Element && event.target.closest("button")) return
+                        openPromotionDetails(promotion)
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.target !== event.currentTarget) return
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault()
+                          openPromotionDetails(promotion)
+                        }
+                      }}
+                    >
                       <TableCell>
                         <Badge variant="outline">{promotion.source}</Badge>
                       </TableCell>
