@@ -650,7 +650,7 @@ export function EventTable({
                 <span className="text-[13px] text-muted-foreground">
                   {isMailTab
                     ? `${groupedMail.length} organizer mail groups`
-                    : `${filteredEvents.length.toLocaleString()} events found`}
+                    : `${pagination.total.toLocaleString()} events found`}
                 </span>
                 {!isMailTab && selectedCount > 0 && (
                   <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:bg-[#17F0F6]/15 dark:text-[#17F0F6]">
