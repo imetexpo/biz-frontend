@@ -11,7 +11,8 @@ import {
 import { Calendar } from "@/components/ui/calendar"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { cn } from "@/lib/utils"
+import { cn, downloadUrlAsFile } from "@/lib/utils"
+import { useToast } from "@/hooks/use-toast"
 import { getBearerTokenForApi } from "@/lib/auth-helper"
 import { Download, FileText, Loader2, Share2 } from "lucide-react"
 
@@ -44,6 +45,8 @@ export function PromotionMarketingReportsPanel({
   const [reports, setReports] = useState<MarketingReport[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedDate, setSelectedDate] = useState<Date | undefined>()
+  const [downloading, setDownloading] = useState(false)
+  const { toast } = useToast()
 
   const listPath =
     apiBase === "admin"
@@ -89,6 +92,23 @@ export function PromotionMarketingReportsPanel({
       reports.find((r) => isSameDay(parseISO(r.reportDate), selectedDate)) ?? null
     )
   }, [reports, selectedDate])
+
+  const handleDownloadReport = async () => {
+    if (!selectedReport || downloading) return
+    try {
+      setDownloading(true)
+      await downloadUrlAsFile(selectedReport.fileUrl, selectedReport.fileName)
+    } catch (error) {
+      console.error("Failed to download promotion marketing report:", error)
+      toast({
+        title: "Download failed",
+        description: "The report could not be downloaded. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setDownloading(false)
+    }
+  }
 
   const formatFileSize = (bytes: number) => {
     if (bytes < 1024) return `${bytes} B`
@@ -151,11 +171,18 @@ export function PromotionMarketingReportsPanel({
                     ) : null}
                   </div>
                 </div>
-                <Button asChild className="w-full bg-[#004A96] hover:bg-[#003d7a]">
-                  <a href={selectedReport.fileUrl} target="_blank" rel="noopener noreferrer" download>
+                <Button
+                  type="button"
+                  disabled={downloading}
+                  onClick={() => void handleDownloadReport()}
+                  className="w-full bg-[#004A96] hover:bg-[#003d7a]"
+                >
+                  {downloading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
                     <Download className="mr-2 h-4 w-4" />
-                    Download Report
-                  </a>
+                  )}
+                  {downloading ? "Downloading..." : "Download Report"}
                 </Button>
               </div>
             ) : (
